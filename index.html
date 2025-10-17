@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini AI Games Portal</title>
+<style>
+:root{
+  --bg:#0f1724; --card:#0b1220; --accent:#60a5fa; --muted:#94a3b8; --glass: rgba(255,255,255,0.03);
+}
+body {background:var(--bg); color:#e6eef8; font-family:Arial, sans-serif; margin:0; padding:20px;}
+nav button {display:block; width:200px; margin-bottom:5px; padding:10px; cursor:pointer; border:none; border-radius:5px; background:var(--card); color:var(--muted);}
+nav button.active {background:var(--accent); color:#04233a;}
+section {display:none; padding:10px; margin-top:10px; border-radius:5px; background:var(--card);}
+.ttt-grid{display:grid; grid-template-columns:repeat(3,80px); grid-gap:5px; justify-content:center; margin-top:10px;}
+.cell{width:80px; height:80px; background:rgba(255,255,255,0.03); display:flex; align-items:center; justify-content:center; font-size:36px; cursor:pointer; border-radius:5px;}
+.controls{margin-top:10px;}
+button.small{padding:5px 10px; margin-right:5px; border:none; border-radius:5px; cursor:pointer; background:var(--accent); color:#04233a;}
+canvas{background:#001220; display:block; margin:10px auto; border-radius:5px;}
+.grid-memory{display:grid; grid-template-columns:repeat(4,80px); gap:5px; justify-content:center; margin-top:10px;}
+.card-m{height:80px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#071429,#0b1830); font-size:24px; cursor:pointer; border-radius:5px;}
+.muted{color:var(--muted); font-size:13px; margin-top:5px;}
+.arrow-buttons {display:flex; justify-content:center; flex-wrap:wrap; margin-top:10px; gap:5px;}
+.arrow-buttons button{width:60px;}
+</style>
+</head>
+<body>
+
+<h1>Mini AI Games Portal</h1>
+<nav>
+  <button id="btn-ttt" class="active">Tic Tac Toe</button>
+  <button id="btn-snake">Snake</button>
+  <button id="btn-memory">Memory Match</button>
+</nav>
+
+<section id="ttt">
+  <h2>Tic Tac Toe vs AI</h2>
+  <div id="tttStatus" class="muted">Your turn: X</div>
+  <div class="ttt-grid" id="tttGrid"></div>
+  <div class="controls">
+    <button id="tttReset" class="small">Reset</button>
+    <button id="tttSwitch" class="small">Switch Side</button>
+    <button id="tttHint" class="small">Hint</button>
+  </div>
+  <div id="tttHintBox" class="muted"></div>
+</section>
+
+<section id="snake">
+  <h2>Snake Game</h2>
+  <canvas id="snakeCanvas" width="320" height="240"></canvas>
+  <div class="controls">
+    <button id="snakeStart" class="small">Start</button>
+    <button id="snakeStop" class="small">Stop</button>
+  </div>
+  <div class="arrow-buttons">
+    <button onclick="setDir(0,-1)">↑</button>
+    <button onclick="setDir(0,1)">↓</button>
+    <button onclick="setDir(-1,0)">←</button>
+    <button onclick="setDir(1,0)">→</button>
+  </div>
+  <div class="muted">Use arrows above or keyboard arrows to move.</div>
+</section>
+
+<section id="memory">
+  <h2>Memory Match</h2>
+  <div id="memoryGrid" class="grid-memory"></div>
+  <button id="memReset" class="small">Shuffle</button>
+  <div id="memStatus" class="muted">Find all pairs!</div>
+</section>
+
+<script>
+// ---------------- Game Switch ----------------
+const sections = { ttt: document.getElementById('ttt'), snake: document.getElementById('snake'), memory: document.getElementById('memory') };
+const buttons = { ttt: document.getElementById('btn-ttt'), snake: document.getElementById('btn-snake'), memory: document.getElementById('btn-memory') };
+function switchTo(name){ for(let key in sections){ sections[key].style.display = key===name?'block':'none'; buttons[key].classList.toggle('active', key===name); } }
+buttons.ttt.onclick = ()=>switchTo('ttt'); buttons.snake.onclick = ()=>switchTo('snake'); buttons.memory.onclick = ()=>switchTo('memory');
+switchTo('ttt');
+
+// ---------------- Tic Tac Toe ----------------
+const tttGrid = document.getElementById('tttGrid'); const tttStatus = document.getElementById('tttStatus'); const tttHintBox = document.getElementById('tttHintBox');
+let board = Array(9).fill(null), human='X', ai='O', turn='X', gameOver=false;
+function renderTTT(){ tttGrid.innerHTML=''; board.forEach((v,i)=>{ const cell = document.createElement('div'); cell.className='cell'; cell.textContent=v||''; cell.onclick=()=>onCell(i); tttGrid.appendChild(cell); }); tttStatus.textContent=gameOver?'Game Over':`Turn: ${turn}`; }
+function checkWinner(b){ const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(let w of wins){ const [a,b1,c]=w; if(b[a]&&b[a]===b[b1]&&b[b1]===b[c]) return b[a]; } if(b.every(Boolean)) return 'draw'; return null; }
+function checkAndEnd(){ const w=checkWinner(board); if(w){ gameOver=true; tttStatus.textContent=w==='draw'?'Draw!':`${w} wins!`; } }
+function emptyIndices(b){ return b.map((v,i)=>v?null:i).filter(v=>v!==null); }
+function minimax(b,p){ const win=checkWinner(b); if(win==='X') return {score:-10}; if(win==='O') return {score:10}; if(win==='draw') return {score:0}; const moves=[]; for(const i of emptyIndices(b)){ b[i]=p; const result=minimax(b,p===ai?human:ai); moves.push({index:i,score:result.score}); b[i]=null; } let bestMove; if(p===ai){ let max=-Infinity; moves.forEach(m=>{if(m.score>max){max=m; max=m.score; bestMove=m;}}); return bestMove; } else{ let min=Infinity; moves.forEach(m=>{if(m.score<min){min=m.score; min=m.score; bestMove=m;}}); return bestMove; } }
+function aiMove(){ if(gameOver) return; const move=minimax(board.slice(),ai); board[move.index]=ai; turn=human; checkAndEnd(); renderTTT(); }
+function onCell(i){ if(gameOver||board[i]||turn!==human) return; board[i]=human; turn=ai; checkAndEnd(); renderTTT(); if(!gameOver) setTimeout(aiMove,150); }
+document.getElementById('tttReset').onclick=()=>{ board=Array(9).fill(null); turn='X'; gameOver=false; renderTTT(); tttHintBox.textContent=''; };
+document.getElementById('tttSwitch').onclick=()=>{ [human,ai]=[ai,human]; board=Array(9).fill(null); turn='X'; gameOver=false; renderTTT(); tttHintBox.textContent=''; };
+document.getElementById('tttHint').onclick=()=>{ const idx=emptyIndices(board)[0]; tttHintBox.textContent=idx!==undefined?`Try position ${idx+1}`:'No moves left'; };
+renderTTT();
+
+// ---------------- Snake ----------------
+const canvas=document.getElementById('snakeCanvas'); const ctx=canvas.getContext('2d'); const cellSize=16; const cols=Math.floor(canvas.width/cellSize); const rows=Math.floor(canvas.height/cellSize);
+let snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}]; let dir={x:1,y:0}, apple=null, snakeInterval=null, running=false;
+function placeApple(){ apple={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}; }
+function drawSnake(){ ctx.clearRect(0,0,canvas.width,canvas.height); if(apple){ctx.fillStyle='#fc8181'; ctx.fillRect(apple.x*cellSize,apple.y*cellSize,cellSize-1,cellSize-1);} ctx.fillStyle='#34d399'; snake.forEach(s=>ctx.fillRect(s.x*cellSize,s.y*cellSize,cellSize-1,cellSize-1)); }
+function stepSnake(){ const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y}; if(head.x<0) head.x=cols-1; if(head.x>=cols) head.x=0; if(head.y<0) head.y=rows-1; if(head.y>=rows) head.y=0; if(snake.some(s=>s.x===head.x && s.y===head.y)){ stopSnake(); return;} snake.unshift(head); if(apple && head.x===apple.x && head.y===apple.y){ placeApple(); } else {snake.pop();} drawSnake(); }
+function startSnake(){ if(running) return; running=true; snake=[{x:Math.floor(cols/2),y:Math.floor(rows/2)}]; dir={x:1,y:0}; placeApple(); drawSnake(); snakeInterval=setInterval(stepSnake,120); }
+function stopSnake(){ running=false; clearInterval(snakeInterval); snakeInterval=null; }
+document.getElementById('snakeStart').onclick=startSnake; document.getElementById('snakeStop').onclick=stopSnake;
+window.addEventListener('keydown',e=>{ if(sections.snake.style.display==='block'){ if(e.key==='ArrowUp'&&dir.y!==1) dir={x:0,y:-1}; if(e.key==='ArrowDown'&&dir.y!==-1) dir={x:0,y:1}; if(e.key==='ArrowLeft'&&dir.x!==1) dir={x:-1,y:0}; if(e.key==='ArrowRight'&&dir.x!==-1) dir={x:1,y:0}; } });
+function setDir(x,y){ if(x===-dir.x && y===-dir.y) return; dir={x,y}; }
+
+// ---------------- Memory Match ----------------
+const memGrid=document.getElementById('memoryGrid'); let memValues=[], memOpen=[], memMatched=[]; const symbols=['😀','🎵','🍎','⚽','🚗','🌟','🐶','🍩'];
+function setupMemory(){ memValues=[...symbols,...symbols].sort(()=>Math.random()-0.5); memOpen=[]; memMatched=[]; renderMemory(); document.getElementById('memStatus').textContent='Find all pairs!'; }
+function renderMemory(){ memGrid.innerHTML=''; memValues.forEach((v,i)=>{ const c=document.createElement('div'); c.className='card-m'; c.dataset.i=i; c.textContent=memMatched.includes(i)||memOpen.includes(i)?v:''; c.onclick=()=>flipCard(i); memGrid.appendChild(c); }); }
+function flipCard(i){ if(memMatched.includes(i)||memOpen.includes(i)) return; memOpen.push(i); renderMemory(); if(memOpen.length===2){ const [a,b]=memOpen; if(memValues[a]===memValues[b]){ memMatched.push(a,b); memOpen=[]; } else setTimeout(()=>{ memOpen=[]; renderMemory(); },500); if(memMatched.length===memValues.length) document.getElementById('memStatus').textContent='All matched! 🎉'; } }
+document.getElementById('memReset').onclick=setupMemory; setupMemory();
+</script>
+</body>
+</html>
